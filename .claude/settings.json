@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python train.py --epochs 100 --model yolov8s.pt --batch 4)",
+      "Bash(taskkill //F //IM python.exe)",
+      "Bash(python train.py)"
+    ]
+  }
+}

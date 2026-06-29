@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cat Detection System v2 - YOLOv8s-CBAM-P2</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='gui.css') }}">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>Cat Detection System</h1>
+            <p class="subtitle">YOLOv8s-CBAM-P2 | Soft-NMS | TTA | Multi-Cat Separation</p>
+            <span class="version-badge">v2.0 (modular)</span>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="main-grid">
+            <!-- Control Panel -->
+            <div class="control-panel">
+                <h3>Detection Controls</h3>
+
+                <div class="control-group">
+                    <label>Upload Image</label>
+                    <div class="file-input-wrapper">
+                        <input type="file" id="imageFile" accept=".jpg,.jpeg,.png,.bmp,.tiff">
+                    </div>
+                </div>
+
+                <div class="or-text">— or —</div>
+
+                <div class="control-group">
+                    <label>Test Dataset Image</label>
+                    <select id="testImageSelect">
+                        <option value="">-- Select an image --</option>
+                        {% for img in test_images %}
+                        <option value="{{ img.path }}">{{ img.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <hr class="controls-divider">
+
+                <div class="control-group">
+                    <label>Confidence Threshold</label>
+                    <input type="range" id="confidence" min="0.05" max="0.95" step="0.05" value="0.25">
+                    <div class="conf-value" id="confValue">0.25</div>
+                </div>
+
+                <div class="control-group">
+                    <label>NMS IoU Threshold</label>
+                    <input type="range" id="iou" min="0.1" max="0.9" step="0.05" value="0.45">
+                    <div class="conf-value" id="iouValue">0.45</div>
+                </div>
+
+                <hr class="controls-divider">
+
+                <div class="section-title">Advanced Options</div>
+
+                <!-- Soft-NMS Toggle -->
+                <div class="toggle-group">
+                    <span class="toggle-label">Soft-NMS</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="softNms" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="toggle-hint">Preserve overlapping detections</div>
+
+                <!-- Distance-Aware Toggle -->
+                <div class="toggle-group">
+                    <span class="toggle-label">Distance-Aware</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="distanceAware" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="toggle-hint">Separate adjacent cats better</div>
+
+                <!-- TTA Toggle -->
+                <div class="toggle-group">
+                    <span class="toggle-label">TTA (Test-Time Augmentation)</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="tta">
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="toggle-hint">Slower, more accurate (flip+WBF)</div>
+
+                <!-- Refinement Toggle -->
+                <div class="toggle-group">
+                    <span class="toggle-label">Overlap Refinement</span>
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="refine" checked>
+                        <span class="toggle-slider"></span>
+                    </label>
+                </div>
+                <div class="toggle-hint">Re-detect merged cats in wide boxes</div>
+
+                <button class="btn-detect" id="detectBtn" onclick="runDetection()">
+                    Detect Cats
+                </button>
+
+                <div class="spinner" id="spinner">
+                    <div class="spinner-icon"></div>
+                    <p style="color: #888;">Running detection...</p>
+                </div>
+
+                <div class="error-msg" id="errorMsg" style="display: none;"></div>
+            </div>
+
+            <!-- Result Panel -->
+            <div class="result-panel">
+                <!-- Pipeline indicator -->
+                <div class="pipeline-indicator" id="pipelineIndicator" style="display: none;">
+                    <span class="pipeline-chip active" id="chipSoftNms">Soft-NMS</span>
+                    <span class="pipeline-chip active" id="chipDistance">Distance-Aware</span>
+                    <span class="pipeline-chip inactive" id="chipTta">TTA</span>
+                    <span class="pipeline-chip active" id="chipRefine">Refine</span>
+                </div>
+
+                <!-- Stats -->
+                <div class="stats-grid" id="statsGrid" style="display: none;">
+                    <div class="stat-card" id="statCount">
+                        <div class="stat-value">0</div>
+                        <div class="stat-label">Cats Detected</div>
+                    </div>
+                    <div class="stat-card" id="statMode">
+                        <div class="stat-value">-</div>
+                        <div class="stat-label">Mode</div>
+                    </div>
+                    <div class="stat-card" id="statComplexity">
+                        <div class="stat-value">-</div>
+                        <div class="stat-label">Scene Complexity</div>
+                    </div>
+                    <div class="stat-card" id="statSmall">
+                        <div class="stat-value">0</div>
+                        <div class="stat-label">Small Targets</div>
+                    </div>
+                    <div class="stat-card info" id="statPipeline">
+                        <div class="stat-value">-</div>
+                        <div class="stat-label">Pipeline</div>
+                    </div>
+                </div>
+
+                <!-- Image Comparison -->
+                <div class="image-comparison">
+                    <div class="image-card">
+                        <div class="card-header original">Original Image</div>
+                        <div id="originalContainer">
+                            <div class="placeholder">
+                                <div>
+                                    <div class="icon"></div>
+                                    <div>Select an image and click "Detect Cats"</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="image-card">
+                        <div class="card-header detected">Detection Result</div>
+                        <div id="annotatedContainer">
+                            <div class="placeholder">
+                                <div>
+                                    <div class="icon"></div>
+                                    <div>Detection results will appear here</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detection Details -->
+                <div id="detectionDetails" style="display: none;">
+                    <h3 style="margin-bottom: 12px; color: #00d2ff;">Detection Details</h3>
+                    <div class="detection-list" id="detectionList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='gui.js') }}"></script>
+</body>
+</html>
