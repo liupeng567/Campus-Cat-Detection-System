@@ -298,8 +298,6 @@ kept_boxes, kept_scores, kept_idx = distance_aware_nms(
 
 TTA（Test-Time Augmentation）模式下，对同一张图片进行多次推理（原始 / 水平翻转 / 1.2× 缩放），得到多组预测框。WBF 不等同于 NMS —— 它不是选择得分最高的框，而是对所有聚类内的框按置信度加权平均：
 
-$$\text{fused\_box} = \frac{\sum_i w_i \cdot \text{box}_i}{\sum_i w_i}, \quad w_i = \text{score}_i$$
-
 这产生更精确的边界框，尤其对小型猫和被遮挡猫效果明显。
 
 ### 3. 宽框分割重检
